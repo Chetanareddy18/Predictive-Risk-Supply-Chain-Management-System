@@ -1,0 +1,69 @@
+// DAX measures for the SCM Power BI model.
+// Create them in a "_Measures" table (Home > Enter data > empty table) so they are easy to find.
+// Relationships (all one-to-many, single direction):
+//   dim_date[date_key]              -> fact_logistics_hourly, fact_cyber_daily, fact_storm_monthly
+//   dim_risk_class[risk_class_key]  -> fact_logistics_hourly
+//   dim_region / dim_environment / dim_attack_type -> fact_cyber_daily
+// Mark dim_date as the date table (Table tools > Mark as date table > dim_date[date]).
+
+// ---------- Logistics (hourly grain)
+Logistics Hours = COUNTROWS ( fact_logistics_hourly )
+
+High Risk Hours =
+CALCULATE ( [Logistics Hours], dim_risk_class[risk_class] = "high_risk" )
+
+High Risk Share % = DIVIDE ( [High Risk Hours], [Logistics Hours] )
+
+Avg Delay Probability = AVERAGE ( fact_logistics_hourly[delay_probability] )
+
+Avg Lead Time (days) = AVERAGE ( fact_logistics_hourly[lead_time_days] )
+
+Avg Delivery Deviation (hrs) = AVERAGE ( fact_logistics_hourly[delivery_time_deviation] )
+
+Avg Fulfillment Rate = AVERAGE ( fact_logistics_hourly[order_fulfillment_status] )
+
+Avg Supplier Reliability = AVERAGE ( fact_logistics_hourly[supplier_reliability_score] )
+
+Avg Shipping Cost = AVERAGE ( fact_logistics_hourly[shipping_costs] )
+
+Avg Port Congestion = AVERAGE ( fact_logistics_hourly[port_congestion_level] )
+
+// Month-over-month change in delay probability (absolute change, not %)
+Delay Probability MoM Change =
+VAR CurrentValue = [Avg Delay Probability]
+VAR PreviousValue =
+    CALCULATE ( [Avg Delay Probability], DATEADD ( dim_date[date], -1, MONTH ) )
+RETURN
+    IF ( NOT ISBLANK ( PreviousValue ), CurrentValue - PreviousValue )
+
+// Year-over-year change in high-risk share, in percentage points
+High Risk Share YoY (pp) =
+VAR CurrentValue = [High Risk Share %]
+VAR PreviousValue =
+    CALCULATE ( [High Risk Share %], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+RETURN
+    IF ( NOT ISBLANK ( PreviousValue ), ( CurrentValue - PreviousValue ) * 100 )
+
+// ---------- Cloud supply-chain security events (daily grain)
+Security Events = SUM ( fact_cyber_daily[events] )
+
+Supply Chain Attacks = SUM ( fact_cyber_daily[supply_chain_attacks] )
+
+Attack Rate % = DIVIDE ( [Supply Chain Attacks], [Security Events] )
+
+// Weighted average: total score / total events, so busy days count more than quiet ones
+Avg Anomaly Score = DIVIDE ( SUM ( fact_cyber_daily[sum_anomaly_score] ), [Security Events] )
+
+Response Required % = DIVIDE ( SUM ( fact_cyber_daily[response_required] ), [Security Events] )
+
+Attacks Rolling 3M =
+CALCULATE (
+    [Supply Chain Attacks],
+    DATESINPERIOD ( dim_date[date], MAX ( dim_date[date] ), -3, MONTH )
+)
+
+// ---------- Storms (monthly grain: date_key is the first day of the month)
+// Use month or higher on the axis; a day-level axis shows storms only on the 1st.
+Storm Events = SUM ( fact_storm_monthly[storm_events] )
+
+Storm Episodes = SUM ( fact_storm_monthly[storm_episodes] )

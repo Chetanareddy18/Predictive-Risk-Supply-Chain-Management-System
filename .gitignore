@@ -15,3 +15,4 @@ models_and_outputs/
 *.parquet
 
 LICENSE.txt
+!powerbi_model/*.csv

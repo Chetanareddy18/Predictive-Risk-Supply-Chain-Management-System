@@ -1,0 +1,4 @@
+risk_class_key,risk_class,risk_sort
+1,low_risk,1
+2,moderate_risk,2
+3,high_risk,3

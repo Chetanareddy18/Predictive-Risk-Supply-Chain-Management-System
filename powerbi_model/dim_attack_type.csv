@@ -1,0 +1,5 @@
+attack_type_key,attack_type
+1,CI/CD_compromise
+2,malicious_dependency
+3,none
+4,typosquatting
